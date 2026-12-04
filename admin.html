@@ -521,16 +521,26 @@ function aplicarAuto() {
 }
 
 /* ---------- utilidades ---------- */
+/* Hora oficial de Cuba = UTC-4 fijo hasta el 7-nov-2027. NO usar Intl
+   timeZone:"America/Havana": la tzdata vieja aplica UTC-5 y retrasa 1 h el
+   "hoy", las etiquetas de día y las horas (G3-04, 4-dic-2026). */
+function cubaParts(ms){
+  var d = new Date((ms == null ? Date.now() : ms) - 4*3600*1000);
+  function p(x){ return (x < 10 ? '0' : '') + x; }
+  return {y: d.getUTCFullYear(), mo: d.getUTCMonth()+1, d: d.getUTCDate(),
+    h: d.getUTCHours(), mi: d.getUTCMinutes(), s: d.getUTCSeconds(),
+    iso: d.getUTCFullYear()+'-'+p(d.getUTCMonth()+1)+'-'+p(d.getUTCDate())};
+}
+var MESES_ES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+var DIAS_ES = ['dom','lun','mar','mié','jue','vie','sáb'];
 function claveDia(offset) {
-  var d = new Date(Date.now() - offset * 864e5);
-  return d.toLocaleDateString('en-CA', { timeZone: 'America/Havana' });
+  return cubaParts(Date.now() - offset * 864e5).iso;
 }
 function hoyStr() { return claveDia(0); }
 function etiquetaDia(offset, conSemana) {
-  var d = new Date(Date.now() - offset * 864e5);
-  var o = { timeZone: 'America/Havana', day: 'numeric', month: 'short' };
-  if (conSemana) o.weekday = 'short';
-  return d.toLocaleDateString('es', o);
+  var c = cubaParts(Date.now() - offset * 864e5);
+  var wd = new Date(Date.UTC(c.y, c.mo - 1, c.d)).getUTCDay();
+  return (conSemana ? DIAS_ES[wd] + ' ' : '') + c.d + ' ' + MESES_ES[c.mo - 1];
 }
 function fechaBonita(iso) {
   var p = (iso || '').split('-');
@@ -995,8 +1005,9 @@ function cargar() {
     }
 
     document.getElementById('err').style.display = total >= 0 ? 'none' : 'block';
+    var _hc = cubaParts();
     document.getElementById('hora').textContent =
-      new Date().toLocaleTimeString('es', { timeZone: 'America/Havana', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      (_hc.h < 10 ? '0' : '') + _hc.h + ':' + (_hc.mi < 10 ? '0' : '') + _hc.mi + ':' + (_hc.s < 10 ? '0' : '') + _hc.s;
   });
 }
 
@@ -1032,9 +1043,8 @@ function opComando(cmd, msg) {
 }
 function opFecha(ts) {
   if (!ts) return '';
-  var d = new Date(ts * 1000);
-  return d.toLocaleDateString('es', { timeZone: 'America/Havana', day: 'numeric', month: 'short' }) + ' · ' +
-         d.toLocaleTimeString('es', { timeZone: 'America/Havana', hour: 'numeric', minute: '2-digit' });
+  var c = cubaParts(ts * 1000);
+  return c.d + ' ' + MESES_ES[c.mo - 1] + ' · ' + c.h + ':' + (c.mi < 10 ? '0' : '') + c.mi;
 }
 function cargarOpiniones() {
   leerJSON('./opiniones_admin.json').then(function (a) {
